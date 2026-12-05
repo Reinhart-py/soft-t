@@ -2,11 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import Modal from './Modal.jsx';
 
-// Inactivity expiry for the browser session (not the Telegram logins — those
-// stay in the database). After this many minutes idle, the app locks and the
-// key is needed again.
+// Two things live here, both optional and both saved in the database:
+//  - Telegram API credentials (App ID + App hash from my.telegram.org). Needed
+//    once to connect accounts; stored per person. If the server already has
+//    them set, this section just shows "ready".
+//  - Inactivity auto-lock. Blank or 0 = never lock (the default). The Telegram
+//    logins themselves always stay saved; this only re-locks the browser.
 export default function SettingsModal({ onClose, onLocked }) {
   const [minutes, setMinutes] = useState('');
+  const [apiId, setApiId] = useState('');
+  const [apiHash, setApiHash] = useState('');
+  const [tg, setTg] = useState({ configured: false, source: 'none' });
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -16,7 +22,9 @@ export default function SettingsModal({ onClose, onLocked }) {
     api
       .getSettings()
       .then((s) => {
-        setMinutes(String(s.sessionTimeoutMinutes));
+        setMinutes(s.sessionTimeoutMinutes ? String(s.sessionTimeoutMinutes) : '');
+        setTg(s.telegram || { configured: false, source: 'none' });
+        if (s.telegram && s.telegram.apiId) setApiId(String(s.telegram.apiId));
         setLoaded(true);
       })
       .catch((err) => (err.status === 401 ? onLocked() : setError(err.message)));
@@ -24,15 +32,26 @@ export default function SettingsModal({ onClose, onLocked }) {
 
   async function save(e) {
     e.preventDefault();
-    const n = parseInt(minutes, 10);
-    if (!n || n < 1) {
-      setError('Enter a number of minutes (1 or more).');
-      return;
-    }
-    setBusy(true);
     setError('');
+
+    const patch = {};
+    patch.sessionTimeoutMinutes = minutes.trim() === '' ? 0 : parseInt(minutes, 10) || 0;
+
+    // Only send credentials if the user actually typed a new hash.
+    if (apiHash.trim()) {
+      if (!parseInt(apiId, 10)) {
+        setError('Enter your Telegram App ID (a number).');
+        return;
+      }
+      patch.apiId = parseInt(apiId, 10);
+      patch.apiHash = apiHash.trim();
+    }
+
+    setBusy(true);
     try {
-      await api.setSettings(n);
+      const res = await api.setSettings(patch);
+      if (res.telegram) setTg(res.telegram);
+      setApiHash('');
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     } catch (err) {
@@ -46,17 +65,45 @@ export default function SettingsModal({ onClose, onLocked }) {
   return (
     <Modal title="Settings" onClose={onClose}>
       <form onSubmit={save}>
-        <label htmlFor="to">Lock after inactivity (minutes)</label>
+        <label>Telegram API</label>
+        <p className="muted" style={{ fontSize: 12, margin: '2px 0 10px' }}>
+          {tg.configured
+            ? tg.source === 'server'
+              ? 'Ready — the server provides credentials. You can override them below.'
+              : 'Ready — your credentials are saved.'
+            : 'Add your App ID and App hash from my.telegram.org → API development tools. Needed once to connect accounts.'}
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            style={{ flex: '0 0 40%' }}
+            inputMode="numeric"
+            value={apiId}
+            disabled={!loaded}
+            onChange={(e) => setApiId(e.target.value.replace(/[^0-9]/g, ''))}
+            placeholder="App ID"
+          />
+          <input
+            style={{ flex: 1 }}
+            value={apiHash}
+            disabled={!loaded}
+            onChange={(e) => setApiHash(e.target.value)}
+            placeholder={tg.configured ? 'App hash (leave blank to keep)' : 'App hash'}
+          />
+        </div>
+
+        <label htmlFor="to" style={{ marginTop: 18, display: 'block' }}>
+          Lock after inactivity (minutes)
+        </label>
         <input
           id="to"
           inputMode="numeric"
           value={minutes}
           disabled={!loaded}
           onChange={(e) => setMinutes(e.target.value.replace(/[^0-9]/g, ''))}
-          placeholder="30"
+          placeholder="Never"
         />
         <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-          Applies to this browser session only. Your saved accounts stay logged in.
+          Leave blank to never auto-lock. Your saved accounts stay logged in either way.
         </p>
 
         {error && (

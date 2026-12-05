@@ -2,9 +2,30 @@ const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
 const Account = require('../models/Account');
+const AccessKey = require('../models/AccessKey');
 
-const apiId = () => parseInt(process.env.TELEGRAM_API_ID, 10);
-const apiHash = () => process.env.TELEGRAM_API_HASH;
+// Telegram API credentials (App ID + App hash from my.telegram.org). These
+// identify the app to Telegram; they are not an account password. Resolve them
+// per owner from their own Settings first, then fall back to the TELEGRAM_API_*
+// environment variables. Nothing has to be set in a file for the app to run —
+// each person can just add their own in Settings.
+async function resolveApiCreds(owner) {
+  if (owner) {
+    const key = await AccessKey.findById(owner);
+    if (key && key.apiId && key.apiHash) {
+      return { apiId: key.apiId, apiHash: key.apiHash };
+    }
+  }
+  const envId = parseInt(process.env.TELEGRAM_API_ID, 10);
+  if (envId && process.env.TELEGRAM_API_HASH) {
+    return { apiId: envId, apiHash: process.env.TELEGRAM_API_HASH };
+  }
+  const err = new Error(
+    'Telegram API credentials are not set. Open Settings and add your App ID and App hash from my.telegram.org.'
+  );
+  err.code = 'no_api_creds';
+  throw err;
+}
 
 // All maps are keyed by `${owner}:${phone}` so one user's accounts never
 // collide with another's.
@@ -13,8 +34,8 @@ const pendingLogins = new Map();
 
 const kkey = (owner, phone) => `${owner}:${phone}`;
 
-function makeClient(sessionStr = '') {
-  const client = new TelegramClient(new StringSession(sessionStr), apiId(), apiHash(), {
+function makeClient(sessionStr, creds) {
+  const client = new TelegramClient(new StringSession(sessionStr || ''), creds.apiId, creds.apiHash, {
     deviceModel: 'Soft-T Web',
     appVersion: '1.0.0',
     systemVersion: 'web',
@@ -36,7 +57,8 @@ async function startLogin(owner, phone) {
     await cancelLogin(owner, phone);
   }
 
-  const client = makeClient('');
+  const creds = await resolveApiCreds(owner);
+  const client = makeClient('', creds);
   await client.connect();
 
   const pending = {
@@ -149,7 +171,8 @@ async function getClient(owner, phone) {
   const account = await Account.findOne({ owner, phone });
   if (!account) throw new Error('Account not found.');
 
-  const client = makeClient(account.session);
+  const creds = await resolveApiCreds(owner);
+  const client = makeClient(account.session, creds);
   await client.connect();
   liveClients.set(k, client);
   return client;

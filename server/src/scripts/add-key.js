@@ -4,11 +4,15 @@
 //
 // Stores only a bcrypt hash + a random ownerId. The raw key is shown once here
 // so you can pass it to them; it is never saved anywhere.
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const AccessKey = require('../models/AccessKey');
+const { DEFAULT_URI } = require('../db');
+
+const MONGO_URI = process.env.MONGO_URI || DEFAULT_URI;
 
 async function main() {
   const key = process.argv[2];
@@ -17,12 +21,8 @@ async function main() {
     console.error('Usage: node src/scripts/add-key.js "secret-key" "label"');
     process.exit(1);
   }
-  if (!process.env.MONGO_URI) {
-    console.error('MONGO_URI not set. Copy .env.example to .env first.');
-    process.exit(1);
-  }
 
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(MONGO_URI);
 
   const ownerId = crypto.randomBytes(12).toString('hex');
   const keyHash = bcrypt.hashSync(key, 12);

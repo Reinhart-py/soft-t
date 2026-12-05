@@ -46,6 +46,5 @@ export const api = {
 
   // settings
   getSettings: () => req('GET', '/settings'),
-  setSettings: (sessionTimeoutMinutes) =>
-    req('PUT', '/settings', { sessionTimeoutMinutes }),
+  setSettings: (patch) => req('PUT', '/settings', patch),
 };
