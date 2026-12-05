@@ -1,0 +1,13 @@
+{
+  "name": "soft-t",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Soft-T — self-hosted manager for your own Telegram accounts. One service serves the UI, the API, and the live socket.",
+  "scripts": {
+    "build": "npm --prefix web install && npm --prefix web run build && npm --prefix server install",
+    "start": "node server/src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
