@@ -53,13 +53,13 @@ export default function Unlock({ theme, onToggleTheme, onUnlocked }) {
           }}
         >
           <div style={{ marginBottom: 18 }}>
-            <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 4 }}>Enter key</div>
+            <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 4 }}>Enter license</div>
             <div className="muted" style={{ fontSize: 13 }}>
-              Your key unlocks your own accounts.
+              Your license opens your own accounts.
             </div>
           </div>
 
-          <label htmlFor="key">Access key</label>
+          <label htmlFor="key">License key</label>
           <input
             id="key"
             type="password"
