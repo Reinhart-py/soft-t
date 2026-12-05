@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+
+# Secrets and local config — never commit these
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Telegram session files written at runtime
+*.session
+*.session-journal
+
+# Logs and local tooling
+*.log
+.claude/settings.local.json
+.DS_Store

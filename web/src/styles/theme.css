@@ -1,0 +1,147 @@
+/* Soft-T — monochrome. Two inks on paper: near-black and near-white, with one
+   "paper" tone for raised surfaces. Light and dark are the same system flipped.
+   No accent colors. Emphasis comes from weight, border, and inversion. */
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 6px;
+  --border-w: 1px;
+  --maxw: 1200px;
+}
+
+/* Light: black ink on white, paper = faint grey raised surface. */
+[data-theme='light'] {
+  --bg: #ffffff;        /* page */
+  --paper: #f4f4f3;     /* raised surfaces (sidebar, cards) */
+  --paper-2: #ebebea;   /* hover / deeper */
+  --ink: #111111;       /* primary text */
+  --ink-soft: #5c5c5c;  /* secondary text */
+  --ink-faint: #8a8a8a; /* tertiary */
+  --line: #dcdcda;      /* borders */
+  --line-strong: #c3c3c0;
+  --invert-bg: #111111; /* inverted elements (own messages, primary buttons) */
+  --invert-ink: #ffffff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* Dark: white ink on near-black, paper = raised dark surface. */
+[data-theme='dark'] {
+  --bg: #0d0d0d;
+  --paper: #161616;
+  --paper-2: #1f1f1f;
+  --ink: #f2f2f2;
+  --ink-soft: #a8a8a8;
+  --ink-faint: #767676;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --invert-bg: #f2f2f2;
+  --invert-ink: #0d0d0d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  border: var(--border-w) solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+button:hover { background: var(--paper-2); }
+button:active { transform: translateY(0.5px); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+button.primary {
+  background: var(--invert-bg);
+  color: var(--invert-ink);
+  border-color: var(--invert-bg);
+}
+button.primary:hover { opacity: 0.88; background: var(--invert-bg); }
+
+button.ghost { border-color: transparent; background: transparent; }
+button.ghost:hover { background: var(--paper-2); }
+
+input, textarea {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--bg);
+  border: var(--border-w) solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 9px 11px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.12s;
+}
+input:focus, textarea:focus { border-color: var(--ink); }
+input::placeholder { color: var(--ink-faint); }
+
+label { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 5px; }
+
+a { color: var(--ink); }
+
+.muted { color: var(--ink-soft); }
+.faint { color: var(--ink-faint); }
+.mono { font-family: var(--mono); }
+
+/* --- Shell layout --------------------------------------------------- */
+.shell { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  flex: 0 0 auto;
+}
+
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+.switcher::-webkit-scrollbar { height: 0; }
+
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+.col-list { border-right: 1px solid var(--line); min-height: 0; min-width: 0; }
+.col-chat { min-height: 0; min-width: 0; }
+
+.back-btn { display: none; flex: 0 0 auto; align-self: flex-start; }
+
+/* Narrow screens: one pane at a time. */
+@media (max-width: 720px) {
+  .cols { grid-template-columns: 1fr; }
+  .cols[data-view='list'] .col-chat { display: none; }
+  .cols[data-view='chat'] .col-list { display: none; }
+  .cols[data-view='chat'] .col-chat { display: block; }
+  .back-btn { display: inline-flex; }
+}
+
+/* Scrollbars — thin, monochrome. */
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
