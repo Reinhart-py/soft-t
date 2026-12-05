@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/build
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+.claude
+.DS_Store
+README*.md

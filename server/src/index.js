@@ -1,4 +1,7 @@
-require('dotenv').config();
+const path = require('path');
+// Load server/.env no matter which directory the process is started from.
+// In production the host injects env vars instead (no .env file needed).
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const http = require('http');
 const express = require('express');
@@ -25,6 +28,9 @@ async function main() {
   await connectDb();
 
   const app = express();
+  // Hosts (Fly, Render, etc.) terminate HTTPS and forward over http with an
+  // x-forwarded-proto header; trusting the proxy lets secure cookies work.
+  app.set('trust proxy', 1);
   const server = http.createServer(app);
 
   app.use(
@@ -44,7 +50,7 @@ async function main() {
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: false, // set true behind HTTPS
+      secure: process.env.NODE_ENV === 'production', // true behind HTTPS in prod
       maxAge: 1000 * 60 * 60 * 24 * 7, // 7d hard cap; inactivity expiry handled in middleware
     },
   });
@@ -59,6 +65,15 @@ async function main() {
   app.use('/api/accounts', requireUnlock, accountRoutes);
   app.use('/api/chats', requireUnlock, chatRoutes);
   app.use('/api/settings', requireUnlock, settingsRoutes);
+
+  // Serve the built web UI from the same origin (production). The API routes
+  // above are matched first; anything else falls back to the app shell so the
+  // single-page app handles its own routing. In dev, Vite serves the UI instead.
+  const webDist = path.join(__dirname, '..', '..', 'web', 'dist');
+  app.use(express.static(webDist));
+  app.get(/^\/(?!api\/|socket\.io\/).*/, (req, res) => {
+    res.sendFile(path.join(webDist, 'index.html'));
+  });
 
   // --- socket.io: push live incoming messages to the operator's browser ---
   const io = new Server(server, {
