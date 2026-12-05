@@ -1,37 +1,43 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
+const { validateLicense } = require('../licensing');
 const AccessKey = require('../models/AccessKey');
 
 const router = express.Router();
 
+const REASONS = {
+  invalid: 'Invalid license.',
+  disabled: 'This license has been turned off.',
+  expired: 'This license has expired.',
+};
+
 // POST /api/auth/unlock  { key }
-// Matches the presented key against every issued access key. On a match, the
-// browser session is bound to that key's private namespace (ownerId), so the
-// user only ever sees their own accounts. Keys are issued with
-// `node src/scripts/add-key.js`; without a valid key the app does nothing.
+// The key is a license, validated against the Jules licensing system. Disabled
+// or expired licenses are refused here even if the person still has their API
+// credentials saved. Owner licenses always pass. On success the browser session
+// is bound to that license's private namespace (ownerId), scoping all accounts.
 router.post('/unlock', async (req, res) => {
   const { key } = req.body || {};
-  if (!key) return res.status(400).json({ error: 'Key required.' });
+  if (!key || !key.trim()) return res.status(400).json({ error: 'License key required.' });
 
   try {
-    const keys = await AccessKey.find();
-    if (keys.length === 0) {
-      return res.status(500).json({
-        error: 'No access keys issued yet. Run: node src/scripts/add-key.js "key" "label"',
-      });
+    const v = await validateLicense(key.trim());
+    if (!v.ok) {
+      return res.status(401).json({ error: REASONS[v.reason] || 'Could not unlock.' });
     }
 
-    const match = keys.find((k) => bcrypt.compareSync(key, k.keyHash));
-    if (!match) return res.status(401).json({ error: 'Wrong key.' });
+    // Keep a lightweight per-owner profile doc (holds that owner's API creds).
+    await AccessKey.updateOne(
+      { _id: v.ownerId },
+      { $setOnInsert: { _id: v.ownerId }, $set: { lastUnlockAt: new Date() } },
+      { upsert: true }
+    );
 
     req.session.unlocked = true;
-    req.session.ownerId = match._id;
+    req.session.ownerId = v.ownerId;
+    req.session.isOwner = !!v.isOwner;
     req.session.lastActivity = Date.now();
 
-    match.lastUnlockAt = new Date();
-    await match.save();
-
-    res.json({ ok: true, label: match.label || null });
+    res.json({ ok: true, owner: !!v.isOwner });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -39,7 +45,10 @@ router.post('/unlock', async (req, res) => {
 
 // GET /api/auth/status -> whether this browser session is unlocked.
 router.get('/status', (req, res) => {
-  res.json({ unlocked: !!(req.session && req.session.unlocked) });
+  res.json({
+    unlocked: !!(req.session && req.session.unlocked),
+    owner: !!(req.session && req.session.isOwner),
+  });
 });
 
 // POST /api/auth/lock -> destroy the browser session (manual lock / logout).

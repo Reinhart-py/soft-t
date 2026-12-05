@@ -31,17 +31,24 @@ Anyone on the same Wi-Fi can open that second address. Leave the command running
 
 ---
 
-## Give someone access
+## Licenses & access
 
-There is no public sign-up. Issue one key per person:
+There is no public sign-up. People unlock with a **license key**, issued and managed in the **Jules admin panel** (create, disable, set an expiry date). Each license owns its own accounts — someone only ever sees what they logged in.
+
+Access is enforced on every unlock:
+
+- A **disabled** license (turned off in the panel) stops working immediately — even if that person already saved their Telegram API credentials.
+- An **expired** license stops working on its expiry date.
+
+### Owner override
+
+You, the owner, should never lock yourself out while revoking others. Mark your own license as an **owner license** — it always unlocks, ignoring expiry and the disabled flag:
 
 ```bash
 cd server
-node src/scripts/add-key.js "a-long-secret-key" "Alex"   # prints the key to hand over
-node src/scripts/list-keys.js                            # see who you've invited
+node src/scripts/set-owner.js "your-license-key"        # make it an owner license
+node src/scripts/set-owner.js "your-license-key" off    # undo
 ```
-
-Each key owns its own accounts. Someone with Alex's key only ever sees what Alex logged in.
 
 ---
 

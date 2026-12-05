@@ -46,10 +46,11 @@ router.put('/', async (req, res) => {
       if (!id || !apiHash || String(apiHash).trim().length < 8) {
         return res.status(400).json({ error: 'Enter a valid Telegram App ID and App hash.' });
       }
-      await AccessKey.findByIdAndUpdate(req.session.ownerId, {
-        apiId: id,
-        apiHash: String(apiHash).trim(),
-      });
+      await AccessKey.updateOne(
+        { _id: req.session.ownerId },
+        { $set: { apiId: id, apiHash: String(apiHash).trim() } },
+        { upsert: true }
+      );
     }
 
     const s = await getSettings();
