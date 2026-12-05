@@ -16,15 +16,16 @@ async function requireUnlock(req, res, next) {
   const now = Date.now();
   const last = req.session.lastActivity || now;
 
-  let timeoutMs;
+  let timeoutMin = 0;
   try {
-    const settings = await getSettings();
-    timeoutMs = settings.sessionTimeoutMinutes * 60 * 1000;
+    timeoutMin = (await getSettings()).sessionTimeoutMinutes || 0;
   } catch (e) {
-    timeoutMs = 30 * 60 * 1000;
+    timeoutMin = 0;
   }
 
-  if (now - last > timeoutMs) {
+  // 0 (the default) means never auto-lock. Only enforce when a positive
+  // inactivity window is set in Settings.
+  if (timeoutMin > 0 && now - last > timeoutMin * 60 * 1000) {
     return req.session.destroy(() => {
       res.status(401).json({ error: 'expired' });
     });

@@ -4,6 +4,8 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const http = require('http');
+const os = require('os');
+const mongoose = require('mongoose');
 const express = require('express');
 const cors = require('cors');
 const session = require('express-session');
@@ -11,6 +13,18 @@ const MongoStore = require('connect-mongo');
 const { Server } = require('socket.io');
 
 const { connectDb } = require('./db');
+const { getSessionSecret } = require('./models/Settings');
+
+// Best-guess LAN address so friends on the same network can open the app.
+function lanAddress() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return null;
+}
 const { requireUnlock } = require('./middleware/auth');
 const tg = require('./telegram/manager');
 
@@ -41,12 +55,14 @@ async function main() {
   );
   app.use(express.json({ limit: '2mb' }));
 
+  // Secret comes from the DB (generated once) unless a host injects one via env.
   const sessionMiddleware = session({
     name: 'mika.sid',
-    secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+    secret: await getSessionSecret(),
     resave: false,
     saveUninitialized: false,
-    store: MongoStore.create({ mongoUrl: process.env.MONGO_URI }),
+    // Reuse the connection db.js already opened (local or the built-in cloud).
+    store: MongoStore.create({ client: mongoose.connection.getClient() }),
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
@@ -115,8 +131,12 @@ async function main() {
     });
   });
 
-  server.listen(PORT, () => {
-    console.log(`[Soft-T] API + socket listening on http://localhost:${PORT}`);
+  server.listen(PORT, '0.0.0.0', () => {
+    const lan = lanAddress();
+    console.log(`\n[Soft-T] running. Open it at:`);
+    console.log(`  this computer : http://localhost:${PORT}`);
+    if (lan) console.log(`  same network  : http://${lan}:${PORT}   <-- share this with friends on your Wi-Fi`);
+    console.log('');
   });
 
   const stop = async () => {

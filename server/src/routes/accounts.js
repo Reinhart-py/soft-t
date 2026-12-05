@@ -3,10 +3,6 @@ const tg = require('../telegram/manager');
 
 const router = express.Router();
 
-function hasTelegramConfig() {
-  return !!(process.env.TELEGRAM_API_ID && process.env.TELEGRAM_API_HASH);
-}
-
 // GET /api/accounts -> the caller's own logged-in accounts (scoped by key).
 router.get('/', async (req, res) => {
   try {
@@ -19,9 +15,6 @@ router.get('/', async (req, res) => {
 
 // POST /api/accounts/login/start { phone }
 router.post('/login/start', async (req, res) => {
-  if (!hasTelegramConfig()) {
-    return res.status(500).json({ error: 'TELEGRAM_API_ID / TELEGRAM_API_HASH not set in .env' });
-  }
   const { phone } = req.body || {};
   if (!phone) return res.status(400).json({ error: 'Phone number required.' });
   try {
