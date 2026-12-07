@@ -12,6 +12,8 @@ export default function SettingsModal({ onClose, onLocked }) {
   const [minutes, setMinutes] = useState('');
   const [apiId, setApiId] = useState('');
   const [apiHash, setApiHash] = useState('');
+  const [showGroups, setShowGroups] = useState(false);
+  const [showChannels, setShowChannels] = useState(false);
   const [tg, setTg] = useState({ configured: false, source: 'none' });
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,6 +27,8 @@ export default function SettingsModal({ onClose, onLocked }) {
         setMinutes(s.sessionTimeoutMinutes ? String(s.sessionTimeoutMinutes) : '');
         setTg(s.telegram || { configured: false, source: 'none' });
         if (s.telegram && s.telegram.apiId) setApiId(String(s.telegram.apiId));
+        setShowGroups(!!s.showGroups);
+        setShowChannels(!!s.showChannels);
         setLoaded(true);
       })
       .catch((err) => (err.status === 401 ? onLocked() : setError(err.message)));
@@ -47,6 +51,9 @@ export default function SettingsModal({ onClose, onLocked }) {
       patch.apiHash = apiHash.trim();
     }
 
+    patch.showGroups = showGroups;
+    patch.showChannels = showChannels;
+
     setBusy(true);
     try {
       const res = await api.setSettings(patch);
@@ -62,6 +69,19 @@ export default function SettingsModal({ onClose, onLocked }) {
     }
   }
 
+  // Groups and channels toggles save as soon as they change, so the chat list
+  // updates the moment you close Settings. Private messages are always on.
+  async function toggleVisibility(field, value) {
+    if (field === 'showGroups') setShowGroups(value);
+    else setShowChannels(value);
+    try {
+      await api.setSettings({ [field]: value });
+    } catch (err) {
+      if (err.status === 401) return onLocked();
+      setError(err.message);
+    }
+  }
+
   return (
     <Modal title="Settings" onClose={onClose}>
       <form onSubmit={save}>
@@ -69,8 +89,8 @@ export default function SettingsModal({ onClose, onLocked }) {
         <p className="muted" style={{ fontSize: 12, margin: '2px 0 10px' }}>
           {tg.configured
             ? tg.source === 'server'
-              ? 'Ready — the server provides credentials. You can override them below.'
-              : 'Ready — your credentials are saved.'
+              ? 'Ready. The server provides credentials. You can override them below.'
+              : 'Ready. Your credentials are saved.'
             : 'Add your App ID and App hash from my.telegram.org → API development tools. Needed once to connect accounts.'}
         </p>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -90,6 +110,30 @@ export default function SettingsModal({ onClose, onLocked }) {
             placeholder={tg.configured ? 'App hash (leave blank to keep)' : 'App hash'}
           />
         </div>
+
+        <label style={{ marginTop: 18, display: 'block' }}>Chats to show</label>
+        <p className="muted" style={{ fontSize: 12, margin: '2px 0 10px' }}>
+          Private messages are always shown. Turn these on to also see groups and
+          channels in your chat list.
+        </p>
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={showGroups}
+            disabled={!loaded}
+            onChange={(e) => toggleVisibility('showGroups', e.target.checked)}
+          />
+          <span>Show groups</span>
+        </label>
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={showChannels}
+            disabled={!loaded}
+            onChange={(e) => toggleVisibility('showChannels', e.target.checked)}
+          />
+          <span>Show channels</span>
+        </label>
 
         <label htmlFor="to" style={{ marginTop: 18, display: 'block' }}>
           Lock after inactivity (minutes)

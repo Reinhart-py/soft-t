@@ -17,6 +17,10 @@ const accessKeySchema = new mongoose.Schema(
     label: { type: String, default: '' },
     apiId: { type: Number },
     apiHash: { type: String },
+    // Chat-list visibility. Private chats are always shown; groups and channels
+    // are hidden until the owner turns them on in Settings.
+    showGroups: { type: Boolean, default: false },
+    showChannels: { type: Boolean, default: false },
     lastUnlockAt: { type: Date },
   },
   { timestamps: true, _id: false }
