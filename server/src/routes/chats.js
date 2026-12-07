@@ -14,6 +14,16 @@ router.get('/:phone/dialogs', async (req, res) => {
   }
 });
 
+// GET /api/chats/:phone/folders -> the account's own Telegram chat folders.
+router.get('/:phone/folders', async (req, res) => {
+  try {
+    const folders = await tg.getFolders(req.session.ownerId, req.params.phone);
+    res.json({ folders });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // GET /api/chats/:phone/messages/:chatId -> messages in one chat.
 router.get('/:phone/messages/:chatId', async (req, res) => {
   try {

@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api } from '../lib/api';
 import Avatar from './Avatar.jsx';
-import ThemeToggle from './ThemeToggle.jsx';
 import DialogList from './DialogList.jsx';
 import ChatWindow from './ChatWindow.jsx';
 import AddAccountModal from './AddAccountModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
+import AccountMenu from './AccountMenu.jsx';
+import FolderTabs from './FolderTabs.jsx';
 
 export default function Shell({ theme, onToggleTheme, onLocked }) {
   const [accounts, setAccounts] = useState([]);
@@ -16,6 +17,11 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
   const [dialogsLoading, setDialogsLoading] = useState(false);
   const [dialogQuery, setDialogQuery] = useState('');
 
+  // Telegram chat folders for the active account, and which one is selected
+  // (null = the "All" tab).
+  const [folders, setFolders] = useState([]);
+  const [activeFolderId, setActiveFolderId] = useState(null);
+
   const [activeChat, setActiveChat] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
@@ -23,6 +29,7 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
 
   const [showAdd, setShowAdd] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showMenu, setShowMenu] = useState(false); // profile menu
   const [view, setView] = useState('list'); // mobile pane
   const [error, setError] = useState('');
 
@@ -73,21 +80,29 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
     loadPrefs();
   }, [loadAccounts, loadPrefs]);
 
-  // Load dialogs whenever the active account changes.
+  // Load dialogs and folders whenever the active account changes.
   useEffect(() => {
     if (!activePhone) {
       setDialogs([]);
+      setFolders([]);
       return;
     }
     let cancelled = false;
     setDialogsLoading(true);
     setActiveChat(null);
     setMessages([]);
+    setFolders([]);
+    setActiveFolderId(null);
     api
       .dialogs(activePhone)
       .then(({ dialogs }) => !cancelled && setDialogs(dialogs))
       .catch((err) => !cancelled && guard(err))
       .finally(() => !cancelled && setDialogsLoading(false));
+    // Folders are a nice-to-have; a failure here should not block the chat list.
+    api
+      .folders(activePhone)
+      .then(({ folders }) => !cancelled && setFolders(folders || []))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -165,72 +180,61 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
   }
 
   const activeAccount = accounts.find((a) => a.phone === activePhone);
+  const activeName = activeAccount
+    ? [activeAccount.firstName, activeAccount.lastName].filter(Boolean).join(' ') ||
+      activeAccount.username ||
+      activeAccount.phone
+    : 'Profile';
 
-  // Private chats always show. Groups/channels only when turned on in Settings.
-  const visibleDialogs = dialogs.filter(
-    (d) => (!d.isGroup && !d.isChannel) || (d.isGroup && prefs.showGroups) || (d.isChannel && prefs.showChannels)
-  );
+  // Does a chat belong to the given Telegram folder? Membership is the folder's
+  // pinned/included peers, plus its category flags (people, groups, channels,
+  // bots), minus anything it explicitly excludes. Best-effort: Telegram's finer
+  // folder rules (exclude muted/read/archived) are not applied here.
+  function inFolder(d, folder) {
+    if (!folder) return true;
+    if (folder.excludeIds && folder.excludeIds.includes(d.id)) return false;
+    if (
+      (folder.pinnedIds && folder.pinnedIds.includes(d.id)) ||
+      (folder.includeIds && folder.includeIds.includes(d.id))
+    )
+      return true;
+    const fl = folder.flags || {};
+    if (d.isBot) return !!fl.bots;
+    if (d.isGroup) return !!fl.groups;
+    if (d.isChannel) return !!fl.broadcasts;
+    if (d.isUser) return !!(fl.contacts || fl.nonContacts);
+    return false;
+  }
+
+  const activeFolder = activeFolderId == null ? null : folders.find((f) => f.id === activeFolderId);
+
+  // The "All" tab keeps the global rule: private chats always show, groups and
+  // channels only when turned on in Settings. A chosen folder shows exactly what
+  // the user put in it, since they built that folder on purpose.
+  const visibleDialogs = dialogs.filter((d) => {
+    if (activeFolderId == null || !activeFolder) {
+      return (
+        (!d.isGroup && !d.isChannel) ||
+        (d.isGroup && prefs.showGroups) ||
+        (d.isChannel && prefs.showChannels)
+      );
+    }
+    return inFolder(d, activeFolder);
+  });
 
   return (
     <div className="shell">
-      {/* top bar */}
+      {/* top bar: profile (accounts live here) + chat folders */}
       <div className="topbar">
-        <span className="mono brand">Soft-T</span>
-
-        {/* account switcher */}
-        <div className="switcher">
-          {accounts.map((a) => {
-            const name = [a.firstName, a.lastName].filter(Boolean).join(' ') || a.username || a.phone;
-            const active = a.phone === activePhone;
-            return (
-              <button
-                key={a.phone}
-                className="ghost"
-                onClick={() => {
-                  setActivePhone(a.phone);
-                  setView('list');
-                }}
-                title={name + ' · ' + a.phone}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  padding: '4px 8px 4px 4px',
-                  flex: '0 0 auto',
-                  border: active ? '1px solid var(--line-strong)' : '1px solid transparent',
-                  background: active ? 'var(--bg)' : 'transparent',
-                }}
-              >
-                <Avatar name={name} size={26} active={active} />
-                <span
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: active ? 600 : 400,
-                    maxWidth: 110,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {name}
-                </span>
-              </button>
-            );
-          })}
-          <button className="ghost mono" onClick={() => setShowAdd(true)} style={{ flex: '0 0 auto' }}>
-            + add
-          </button>
-        </div>
-
-        <div className="topbar-actions">
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          <button className="ghost mono" onClick={() => setShowSettings(true)}>
-            settings
-          </button>
-          <button className="mono" onClick={lock}>
-            lock
-          </button>
-        </div>
+        <button
+          className="ghost profile-btn"
+          onClick={() => setShowMenu(true)}
+          title={'Profile and accounts (' + activeName + ')'}
+          aria-label="Profile and accounts"
+        >
+          <Avatar name={activeName} size={30} active />
+        </button>
+        <FolderTabs folders={folders} activeId={activeFolderId} onSelect={setActiveFolderId} />
       </div>
 
       {error && (
@@ -292,6 +296,22 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
         </div>
       )}
 
+      {showMenu && (
+        <AccountMenu
+          accounts={accounts}
+          activePhone={activePhone}
+          onSwitch={(phone) => {
+            setActivePhone(phone);
+            setView('list');
+          }}
+          onAdd={() => setShowAdd(true)}
+          onSettings={() => setShowSettings(true)}
+          onLock={lock}
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          onClose={() => setShowMenu(false)}
+        />
+      )}
       {showAdd && (
         <AddAccountModal
           onClose={() => setShowAdd(false)}

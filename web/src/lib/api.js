@@ -39,6 +39,7 @@ export const api = {
 
   // chats
   dialogs: (phone) => req('GET', `/chats/${encodeURIComponent(phone)}/dialogs`),
+  folders: (phone) => req('GET', `/chats/${encodeURIComponent(phone)}/folders`),
   messages: (phone, chatId) =>
     req('GET', `/chats/${encodeURIComponent(phone)}/messages/${encodeURIComponent(chatId)}`),
   send: (phone, chatId, text) =>
