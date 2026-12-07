@@ -278,7 +278,7 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
               onQuery={setDialogQuery}
             />
           </div>
-          <div className="col-chat" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="col-chat">
             {/* mobile-only back button; hidden (and zero-height) on desktop */}
             <button className="back-btn ghost mono" onClick={() => setView('list')} style={{ margin: 8 }}>
               ‹ chats
