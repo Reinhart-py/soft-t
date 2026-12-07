@@ -209,7 +209,7 @@ async function removeAccount(owner, phone) {
   await Account.deleteOne({ owner, phone });
 }
 
-async function getDialogs(owner, phone, limit = 50) {
+async function getDialogs(owner, phone, limit = 200) {
   const client = await getClient(owner, phone);
   const dialogs = await client.getDialogs({ limit });
   return dialogs.map((d) => {

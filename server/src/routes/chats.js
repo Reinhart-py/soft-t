@@ -6,7 +6,7 @@ const router = express.Router();
 // GET /api/chats/:phone/dialogs -> chat list for one of the caller's accounts.
 router.get('/:phone/dialogs', async (req, res) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+    const limit = Math.min(parseInt(req.query.limit, 10) || 200, 500);
     const dialogs = await tg.getDialogs(req.session.ownerId, req.params.phone, limit);
     res.json({ dialogs });
   } catch (e) {
