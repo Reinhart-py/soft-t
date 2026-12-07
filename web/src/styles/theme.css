@@ -96,6 +96,26 @@ input::placeholder { color: var(--ink-faint); }
 
 label { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 5px; }
 
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.toggle-row input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.toggle-row span { margin: 0; }
+
 a { color: var(--ink); }
 
 .muted { color: var(--ink-soft); }
@@ -108,23 +128,27 @@ a { color: var(--ink); }
 .topbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
+  gap: 8px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--paper);
   flex: 0 0 auto;
+  flex-wrap: wrap;
 }
+.brand { font-weight: 700; letter-spacing: 1px; flex: 0 0 auto; }
 
 .switcher {
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   padding-bottom: 2px;
 }
 .switcher::-webkit-scrollbar { height: 0; }
+
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 
 .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
 .col-list { border-right: 1px solid var(--line); min-height: 0; min-width: 0; }
@@ -132,8 +156,17 @@ a { color: var(--ink); }
 
 .back-btn { display: none; flex: 0 0 auto; align-self: flex-start; }
 
-/* Narrow screens: one pane at a time. */
+/* Narrow screens: reflow the top bar into two rows (brand + actions, then the
+   account switcher full width) and show one chat pane at a time. */
 @media (max-width: 720px) {
+  .topbar { gap: 6px 8px; }
+  .brand { order: 1; flex: 1 1 auto; }
+  .topbar-actions { order: 2; }
+  .switcher { order: 3; flex-basis: 100%; width: 100%; }
+
+  button { padding: 9px 13px; }           /* bigger touch targets */
+  input, textarea { font-size: 16px; }    /* stop mobile browsers zooming on focus */
+
   .cols { grid-template-columns: 1fr; }
   .cols[data-view='list'] .col-chat { display: none; }
   .cols[data-view='chat'] .col-list { display: none; }

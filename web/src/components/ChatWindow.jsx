@@ -6,6 +6,25 @@ function timeLabel(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function exportChat(chat, messages) {
+  const lines = messages.map((m) => {
+    const who = m.mine ? 'Me' : chat.name || 'Them';
+    const when = m.date ? new Date(m.date).toLocaleString() : '';
+    return `[${when}] ${who}: ${m.text || ''}`;
+  });
+  const header = `Chat with ${chat.name || 'unknown'}${chat.username ? ' (@' + chat.username + ')' : ''}\nExported ${new Date().toLocaleString()}\n\n`;
+  const blob = new Blob([header + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safe = (chat.name || 'chat').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  a.href = url;
+  a.download = `soft-t-${safe}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function ChatWindow({ chat, messages, loading, onSend, sending }) {
   const [text, setText] = useState('');
   const scrollRef = useRef(null);
@@ -45,12 +64,23 @@ export default function ChatWindow({ chat, messages, loading, onSend, sending })
         }}
       >
         <Avatar name={chat.name} size={32} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>{chat.name}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {chat.name}
+          </div>
           {chat.username && (
             <div className="faint mono" style={{ fontSize: 11 }}>@{chat.username}</div>
           )}
         </div>
+        <button
+          className="ghost"
+          type="button"
+          onClick={() => exportChat(chat, messages)}
+          disabled={loading || !messages.length}
+          style={{ flex: '0 0 auto' }}
+        >
+          Export
+        </button>
       </div>
 
       {/* messages */}

@@ -26,6 +26,10 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
   const [view, setView] = useState('list'); // mobile pane
   const [error, setError] = useState('');
 
+  // Chat-list visibility. Private chats are always shown; groups and channels
+  // stay hidden until turned on in Settings.
+  const [prefs, setPrefs] = useState({ showGroups: false, showChannels: false });
+
   const socketRef = useRef(null);
   const activeChatRef = useRef(null);
   const activePhoneRef = useRef(null);
@@ -55,9 +59,19 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
     }
   }, [guard]);
 
+  const loadPrefs = useCallback(async () => {
+    try {
+      const s = await api.getSettings();
+      setPrefs({ showGroups: !!s.showGroups, showChannels: !!s.showChannels });
+    } catch (err) {
+      guard(err);
+    }
+  }, [guard]);
+
   useEffect(() => {
     loadAccounts();
-  }, [loadAccounts]);
+    loadPrefs();
+  }, [loadAccounts, loadPrefs]);
 
   // Load dialogs whenever the active account changes.
   useEffect(() => {
@@ -152,15 +166,16 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
 
   const activeAccount = accounts.find((a) => a.phone === activePhone);
 
+  // Private chats always show. Groups/channels only when turned on in Settings.
+  const visibleDialogs = dialogs.filter(
+    (d) => (!d.isGroup && !d.isChannel) || (d.isGroup && prefs.showGroups) || (d.isChannel && prefs.showChannels)
+  );
+
   return (
     <div className="shell">
       {/* top bar */}
       <div className="topbar">
-        <span className="mono" style={{ fontWeight: 700, letterSpacing: 1, flex: '0 0 auto' }}>
-          Soft-T
-        </span>
-
-        <div style={{ width: 1, height: 22, background: 'var(--line)', flex: '0 0 auto' }} />
+        <span className="mono brand">Soft-T</span>
 
         {/* account switcher */}
         <div className="switcher">
@@ -207,13 +222,15 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
           </button>
         </div>
 
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-        <button className="ghost mono" onClick={() => setShowSettings(true)}>
-          settings
-        </button>
-        <button className="mono" onClick={lock}>
-          lock
-        </button>
+        <div className="topbar-actions">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <button className="ghost mono" onClick={() => setShowSettings(true)}>
+            settings
+          </button>
+          <button className="mono" onClick={lock}>
+            lock
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -249,7 +266,7 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
         <div className="cols" data-view={view}>
           <div className="col-list">
             <DialogList
-              dialogs={dialogs}
+              dialogs={visibleDialogs}
               loading={dialogsLoading}
               activeId={activeChat && activeChat.id}
               onSelect={openChat}
@@ -282,7 +299,15 @@ export default function Shell({ theme, onToggleTheme, onLocked }) {
           onLocked={onLocked}
         />
       )}
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} onLocked={onLocked} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => {
+            setShowSettings(false);
+            loadPrefs();
+          }}
+          onLocked={onLocked}
+        />
+      )}
     </div>
   );
 }

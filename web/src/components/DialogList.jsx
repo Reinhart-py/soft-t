@@ -78,7 +78,7 @@ export default function DialogList({ dialogs, loading, activeId, onSelect, query
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {d.lastMessage || '—'}
+                  {d.lastMessage || 'No messages yet'}
                 </div>
               </div>
               {d.unreadCount > 0 && (

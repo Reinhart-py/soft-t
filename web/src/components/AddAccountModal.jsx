@@ -40,7 +40,7 @@ export default function AddAccountModal({ onClose, onAdded, onLocked }) {
       const out = await api.loginCode(phone.trim(), code.trim());
       if (out.status === 'password_needed') setStep('password');
       else if (out.status === 'done') finish();
-      else setError('Still processing — check the code and try again.');
+      else setError('Still processing. Check the code and try again.');
     } catch (err) {
       guard(err);
     } finally {
