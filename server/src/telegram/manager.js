@@ -1,6 +1,7 @@
 const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
+const { getPeerId } = require('telegram/Utils');
 const Account = require('../models/Account');
 const AccessKey = require('../models/AccessKey');
 
@@ -227,6 +228,7 @@ async function getDialogs(owner, phone, limit = 50) {
       isUser: !!d.isUser,
       isGroup: !!d.isGroup,
       isChannel: !!d.isChannel,
+      isBot: !!(entity && entity.bot),
       unreadCount: d.unreadCount || 0,
       lastMessage: d.message?.message || '',
       lastDate: d.message?.date ? d.message.date * 1000 : null,
@@ -293,6 +295,49 @@ async function shutdown() {
   liveClients.clear();
 }
 
+// Fetch the account's own Telegram chat folders (dialog filters). Telegram does
+// not filter custom folders server-side, so we return each folder's peer ids and
+// category flags and let the client decide which chats belong. The built-in
+// "All chats" default is skipped; the app shows that as the "All" tab.
+async function getFolders(owner, phone) {
+  const client = await getClient(owner, phone);
+  let res;
+  try {
+    res = await client.invoke(new Api.messages.GetDialogFilters());
+  } catch (e) {
+    return [];
+  }
+  const filters = Array.isArray(res) ? res : (res && res.filters) || [];
+  const idOf = (peer) => {
+    try {
+      return getPeerId(peer).toString();
+    } catch (e) {
+      return null;
+    }
+  };
+  const out = [];
+  for (const f of filters) {
+    if (f.className === 'DialogFilterDefault') continue;
+    const title = f.title && typeof f.title === 'object' ? f.title.text || '' : f.title || '';
+    out.push({
+      id: f.id,
+      title: title || 'Folder',
+      emoticon: f.emoticon || '',
+      pinnedIds: (f.pinnedPeers || []).map(idOf).filter(Boolean),
+      includeIds: (f.includePeers || []).map(idOf).filter(Boolean),
+      excludeIds: (f.excludePeers || []).map(idOf).filter(Boolean),
+      flags: {
+        contacts: !!f.contacts,
+        nonContacts: !!f.nonContacts,
+        groups: !!f.groups,
+        broadcasts: !!f.broadcasts,
+        bots: !!f.bots,
+      },
+    });
+  }
+  return out;
+}
+
 module.exports = {
   startLogin,
   submitCode,
@@ -301,6 +346,7 @@ module.exports = {
   listAccounts,
   removeAccount,
   getDialogs,
+  getFolders,
   getMessages,
   sendMessage,
   subscribe,
