@@ -1,7 +1,8 @@
-// Minimal service worker for Soft-T. Caches the app shell so it opens instantly
-// and works when briefly offline. API and live-socket traffic always go to the
-// network and are never cached.
-const CACHE = 'soft-t-v1';
+// Minimal service worker for Soft-T. It is network-first: when you are online
+// it always fetches the latest files so app updates show up right away, and it
+// falls back to the cached copy only when the network fails (brief offline).
+// API and live-socket traffic always go straight to the network.
+const CACHE = 'soft-t-v3';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -25,17 +26,17 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/socket.io')) return;
 
+  // Network first: get the freshest file, update the cache, and only use the
+  // cached copy if the network is unreachable.
   e.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request)
-          .then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
-            return res;
-          })
-          .catch(() => caches.match('/index.html'))
-    )
+    fetch(request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+        return res;
+      })
+      .catch(() =>
+        caches.match(request).then((cached) => cached || caches.match('/index.html'))
+      )
   );
 });

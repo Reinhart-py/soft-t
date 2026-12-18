@@ -209,11 +209,30 @@ async function removeAccount(owner, phone) {
   await Account.deleteOne({ owner, phone });
 }
 
+// Work out what kind of chat this is straight from the Telegram entity type,
+// which is reliable, instead of GramJS's convenience flags (which are only set
+// when the entity resolved). A broadcast channel is a "channel"; a basic group
+// or a supergroup is a "group"; everything else (people and bots) is a user.
+function classify(entity) {
+  const cn = entity && entity.className;
+  const isChannelEntity = cn === 'Channel' || cn === 'ChannelForbidden';
+  const isBroadcast = isChannelEntity && !!entity.broadcast;
+  const isMegagroup = isChannelEntity && !!entity.megagroup;
+  const isBasicGroup = cn === 'Chat' || cn === 'ChatForbidden';
+  return {
+    isUser: cn === 'User',
+    isGroup: isBasicGroup || isMegagroup,
+    isChannel: isBroadcast,
+    isBot: cn === 'User' && !!entity.bot,
+  };
+}
+
 async function getDialogs(owner, phone, limit = 200) {
   const client = await getClient(owner, phone);
   const dialogs = await client.getDialogs({ limit });
-  return dialogs.map((d) => {
+  const mapped = dialogs.map((d) => {
     const entity = d.entity || {};
+    const kind = classify(entity);
     let name = d.title || '';
     if (!name) {
       name =
@@ -225,15 +244,13 @@ async function getDialogs(owner, phone, limit = 200) {
       id: d.id ? d.id.toString() : null,
       name,
       username: entity.username || null,
-      isUser: !!d.isUser,
-      isGroup: !!d.isGroup,
-      isChannel: !!d.isChannel,
-      isBot: !!(entity && entity.bot),
+      ...kind,
       unreadCount: d.unreadCount || 0,
       lastMessage: d.message?.message || '',
       lastDate: d.message?.date ? d.message.date * 1000 : null,
     };
   });
+  return mapped;
 }
 
 async function getMessages(owner, phone, chatId, limit = 50) {
